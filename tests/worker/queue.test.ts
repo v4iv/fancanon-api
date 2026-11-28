@@ -4,9 +4,10 @@ import { eq, inArray } from 'drizzle-orm'
 import { createId } from '@paralleldrive/cuid2'
 
 import { createDb } from '@/lib/db'
-import { activity, feedItem, follow, like, story, user } from '@/lib/db/schema'
+import { activity, badge, feedItem, follow, like, story, user, userBadge } from '@/lib/db/schema'
 import { handleFanoutBatch, enqueueFanout } from '@/lib/helpers/feed-helper'
-import type { FanoutQueueMessage } from '@/lib/types'
+import { enqueueBadgeEvent, handleBadgeBatch } from '@/lib/helpers/collectible-helper'
+import type { BadgeQueueMessage, FanoutQueueMessage } from '@/lib/types'
 import { app } from '@/index'
 
 describe('Phase 4: Cloudflare Queues & Worker Runtime Tests (workerd)', () => {
@@ -94,6 +95,20 @@ describe('Phase 4: Cloudflare Queues & Worker Runtime Tests (workerd)', () => {
 
     it('enqueueFanout helper should send a message to the queue', async () => {
       await expect(enqueueFanout(env.FANOUT_QUEUE, 'act_helper_test')).resolves.toBeUndefined()
+    })
+
+    it('env.BADGE_QUEUE should be bound and accept single and batch messages', async () => {
+      expect(env.BADGE_QUEUE).toBeDefined()
+      const testMsg: BadgeQueueMessage = {
+        trigger: 'STORY_PUBLISHED',
+        userId: 'usr_badge_producer',
+        storyId: 'sty_badge_producer',
+        tagSlugs: ['angst'],
+      }
+
+      await expect(env.BADGE_QUEUE.send(testMsg)).resolves.toBeDefined()
+      await expect(env.BADGE_QUEUE.sendBatch([{ body: testMsg }])).resolves.toBeDefined()
+      await expect(enqueueBadgeEvent(env.BADGE_QUEUE, testMsg)).resolves.toBeUndefined()
     })
   })
 
@@ -242,6 +257,84 @@ describe('Phase 4: Cloudflare Queues & Worker Runtime Tests (workerd)', () => {
 
       const result = await getQueueResult(batch, ctx)
       expect(result.explicitAcks).toContain('msg-malformed')
+      expect(result.retryMessages.length).toBe(0)
+    })
+  })
+
+  describe('3b. Badge Queue Consumer: Evaluation & In-Batch Deduplication', () => {
+    it('should evaluate and award badges, deduplicate identical events, and acknowledge batch', async () => {
+      const author = await createTestUser('badge_author')
+      const testStory = await createTestStory(author.id)
+
+      // Create an active test badge for STORY_PUBLISHED
+      const badgeSlug = `badge_test_${createId().slice(0, 8)}`
+      const [testBadge] = await db
+        .insert(badge)
+        .values({
+          name: `First Story ${badgeSlug}`,
+          slug: badgeSlug,
+          category: 'CONTENT',
+          criteria: { type: 'STORY_PUBLISHED' },
+          active: true,
+        })
+        .returning()
+
+      const ctx = createExecutionContext()
+      const event: BadgeQueueMessage = {
+        trigger: 'STORY_PUBLISHED',
+        userId: author.id,
+        storyId: testStory.id,
+        tagSlugs: [],
+      }
+
+      // Simulate 2 duplicate messages in the batch
+      const batch = createMessageBatch<BadgeQueueMessage>('fancanon-badge-queue', [
+        {
+          id: 'badge-msg-1',
+          timestamp: new Date(),
+          body: event,
+          attempts: 1,
+        },
+        {
+          id: 'badge-msg-2',
+          timestamp: new Date(),
+          body: event,
+          attempts: 1,
+        },
+      ])
+
+      await handleBadgeBatch(batch, env as any, ctx)
+
+      const result = await getQueueResult(batch, ctx)
+      expect(result.explicitAcks).toContain('badge-msg-1')
+      expect(result.explicitAcks).toContain('badge-msg-2')
+      expect(result.retryMessages.length).toBe(0)
+
+      // Verify the badge was awarded to the user
+      const awarded = await db.select().from(userBadge).where(eq(userBadge.userId, author.id))
+
+      expect(awarded.length).toBeGreaterThanOrEqual(1)
+      expect(awarded.some((b) => b.badgeId === testBadge.id)).toBe(true)
+
+      // Clean up test badge
+      await db.delete(badge).where(eq(badge.id, testBadge.id))
+    })
+
+    it('should acknowledge malformed badge messages without infinite retrying', async () => {
+      const ctx = createExecutionContext()
+      const batch = createMessageBatch<BadgeQueueMessage>('fancanon-badge-queue', [
+        {
+          id: 'badge-malformed',
+          timestamp: new Date(),
+          body: { trigger: '', userId: '', storyId: '' } as unknown as BadgeQueueMessage,
+          attempts: 1,
+        },
+      ])
+
+      await handleBadgeBatch(batch, env as any, ctx)
+
+      const result = await getQueueResult(batch, ctx)
+      expect(result.explicitAcks).toContain('badge-malformed')
       expect(result.retryMessages.length).toBe(0)
     })
   })

@@ -8,7 +8,8 @@ import { getHostMatcher } from '@/lib/utils'
 import { uwu } from './lib/assets/uwu'
 import { auth } from '@/lib/auth'
 import { handleFanoutBatch } from '@/lib/helpers/feed-helper'
-import type { FanoutQueueMessage } from '@/lib/types'
+import { handleBadgeBatch } from '@/lib/helpers/collectible-helper'
+import type { BadgeQueueMessage, FanoutQueueMessage } from '@/lib/types'
 import { tags } from '@/routes/v1/tags'
 import { user } from '@/routes/v1/user'
 import { feed } from '@/routes/v1/feed'
@@ -21,6 +22,7 @@ import { comments } from '@/routes/v1/comments'
 import { analytics } from '@/routes/v1/analytics'
 import { dashboard } from '@/routes/v1/dashboard'
 import { notifications } from '@/routes/v1/notifications'
+import { collectibles } from '@/routes/v1/collectibles'
 
 const app = new Hono<AppContext>()
 
@@ -127,6 +129,8 @@ app.route('/v1/comments', comments)
 app.route('/v1/analytics', analytics)
 app.route('/v1/dashboard', dashboard)
 app.route('/v1/notifications', notifications)
+app.route('/v1/collectibles', collectibles)
+app.route('/v1/badges', collectibles)
 
 // OpenAPI spec to be consumed by Scalar/Swagger
 app.get(
@@ -146,10 +150,14 @@ app.get(
   }),
 )
 
-const handler: ExportedHandler<CloudflareBindings, FanoutQueueMessage> = {
+const handler: ExportedHandler<CloudflareBindings, unknown> = {
   fetch: app.fetch,
   async queue(batch, env, ctx) {
-    await handleFanoutBatch(batch, env, ctx)
+    if (batch.queue === 'fancanon-badge-queue') {
+      await handleBadgeBatch(batch as MessageBatch<BadgeQueueMessage>, env, ctx)
+    } else if (batch.queue === 'fancanon-fanout-queue') {
+      await handleFanoutBatch(batch as MessageBatch<FanoutQueueMessage>, env, ctx)
+    }
   },
 }
 
