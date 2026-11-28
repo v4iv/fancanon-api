@@ -1,7 +1,12 @@
 import * as v from 'valibot'
 
 import { Languages } from '@/lib/constants'
-import { activityVerbEnum, contentRatingEnum, tagTypeEnum } from '@/lib/db/schema'
+import {
+  activityVerbEnum,
+  collectibleCategoryEnum,
+  contentRatingEnum,
+  tagTypeEnum,
+} from '@/lib/db/schema'
 
 export const ContentRatingSchema = v.picklist(contentRatingEnum.enumValues)
 export const TagTypeSchema = v.picklist(tagTypeEnum.enumValues)
@@ -92,6 +97,62 @@ export const FanoutMessageSchema = v.object({
 })
 
 export type FanoutQueueMessage = v.InferOutput<typeof FanoutMessageSchema>
+
+export const CollectibleCategorySchema = v.picklist(collectibleCategoryEnum.enumValues)
+
+export const BadgeSchema = v.object({
+  id: v.string(),
+  name: v.string(),
+  slug: v.string(),
+  description: v.nullable(v.string()),
+  icon: v.nullable(v.string()),
+  category: CollectibleCategorySchema,
+  criteria: v.any(),
+  active: v.boolean(),
+  startsAt: v.nullable(v.date()),
+  expiresAt: v.nullable(v.date()),
+  createdAt: v.date(),
+  updatedAt: v.date(),
+})
+
+export type BadgeType = v.InferOutput<typeof BadgeSchema>
+
+export const BadgeEventSchema = v.variant('trigger', [
+  v.object({
+    trigger: v.literal('STORY_PUBLISHED'),
+    userId: v.string(),
+    storyId: v.string(),
+    tagSlugs: v.optional(v.array(v.string()), []),
+  }),
+  v.object({
+    trigger: v.literal('STORY_EDITED'),
+    userId: v.string(),
+    storyId: v.string(),
+    tagSlugs: v.optional(v.array(v.string()), []),
+  }),
+  v.object({
+    trigger: v.literal('CHAPTER_PUBLISHED'),
+    userId: v.string(),
+    storyId: v.string(),
+    chapterId: v.optional(v.string()),
+    tagSlugs: v.optional(v.array(v.string()), []),
+  }),
+  v.object({
+    trigger: v.literal('STORY_LIKED'),
+    userId: v.string(),
+    storyId: v.string(),
+    tagSlugs: v.optional(v.array(v.string()), []),
+  }),
+  v.object({
+    trigger: v.literal('USER_FOLLOWED'),
+    userId: v.string(),
+    targetUserId: v.string(),
+    tagSlugs: v.optional(v.array(v.string()), []),
+  }),
+])
+
+export type BadgeEvent = v.InferOutput<typeof BadgeEventSchema>
+export type BadgeQueueMessage = BadgeEvent
 
 export const ChapterSchema = v.object({
   id: v.string(),
