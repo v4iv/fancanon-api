@@ -55,7 +55,7 @@ app.get(
           offset,
           with: {
             activity: {
-              columns: { id: true, verb: true, createdAt: true },
+              columns: { id: true, verb: true, createdAt: true, meta: true },
               with: {
                 actor: { columns: { id: true, username: true } },
                 story: { columns: { id: true, title: true } },

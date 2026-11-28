@@ -12,6 +12,7 @@ export const activityVerbEnum = pgEnum('activity_verb', [
   'COMMENT_POSTED',
   'STORY_PUBLISHED',
   'CHAPTER_PUBLISHED',
+  'COLLECTIBLE_UNLOCKED',
 ])
 
 export const activity = pgTable(

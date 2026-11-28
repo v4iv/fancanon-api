@@ -2,7 +2,7 @@ import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { captureException } from '@sentry/hono/cloudflare'
 
 import { createDb, type Database } from '@/lib/db'
-import { badge, userBadge } from '@/lib/db/schema'
+import { activity, badge, notification, userBadge } from '@/lib/db/schema'
 import type { BadgeEvent, BadgeQueueMessage } from '@/lib/types'
 
 /** Badge is active and within its optional time window. */
@@ -106,6 +106,40 @@ export async function evaluateBadges(db: Database, event: BadgeEvent) {
       })),
     )
     .onConflictDoNothing()
+
+  // Create an activity and a notification for each newly awarded collectible
+  const storyId = 'storyId' in event ? event.storyId : null
+
+  for (const newBadge of newBadges) {
+    const awardContext = buildAwardContext(event, newBadge.criteria as Record<string, unknown>)
+    const [createdActivity] = await db
+      .insert(activity)
+      .values({
+        actorId: event.userId,
+        verb: 'COLLECTIBLE_UNLOCKED',
+        storyId,
+        meta: {
+          badgeId: newBadge.id,
+          badgeName: newBadge.name,
+          badgeSlug: newBadge.slug,
+          badgeIcon: newBadge.icon,
+          badgeCategory: newBadge.category,
+          context: awardContext,
+        },
+      })
+      .returning({ id: activity.id, createdAt: activity.createdAt })
+
+    if (createdActivity) {
+      await db
+        .insert(notification)
+        .values({
+          ownerId: event.userId,
+          activityId: createdActivity.id,
+          createdAt: createdActivity.createdAt,
+        })
+        .onConflictDoNothing()
+    }
+  }
 
   return newBadges
 }

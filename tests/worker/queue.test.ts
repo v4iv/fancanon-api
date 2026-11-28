@@ -4,7 +4,17 @@ import { eq, inArray } from 'drizzle-orm'
 import { createId } from '@paralleldrive/cuid2'
 
 import { createDb } from '@/lib/db'
-import { activity, badge, feedItem, follow, like, story, user, userBadge } from '@/lib/db/schema'
+import {
+  activity,
+  badge,
+  feedItem,
+  follow,
+  like,
+  notification,
+  story,
+  user,
+  userBadge,
+} from '@/lib/db/schema'
 import { handleFanoutBatch, enqueueFanout } from '@/lib/helpers/feed-helper'
 import { enqueueBadgeEvent, handleBadgeBatch } from '@/lib/helpers/collectible-helper'
 import type { BadgeQueueMessage, FanoutQueueMessage } from '@/lib/types'
@@ -315,6 +325,26 @@ describe('Phase 4: Cloudflare Queues & Worker Runtime Tests (workerd)', () => {
 
       expect(awarded.length).toBeGreaterThanOrEqual(1)
       expect(awarded.some((b) => b.badgeId === testBadge.id)).toBe(true)
+
+      // Verify notification activity for collectible unlocked was created
+      const activities = await db.select().from(activity).where(eq(activity.actorId, author.id))
+
+      const unlockActivity = activities.find(
+        (a) =>
+          a.verb === 'COLLECTIBLE_UNLOCKED' &&
+          typeof a.meta === 'object' &&
+          a.meta !== null &&
+          (a.meta as any).badgeId === testBadge.id,
+      )
+      expect(unlockActivity).toBeDefined()
+
+      const notifications = await db
+        .select()
+        .from(notification)
+        .where(eq(notification.activityId, unlockActivity!.id))
+
+      expect(notifications.length).toBe(1)
+      expect(notifications[0].ownerId).toBe(author.id)
 
       // Clean up test badge
       await db.delete(badge).where(eq(badge.id, testBadge.id))
