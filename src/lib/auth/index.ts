@@ -2,7 +2,7 @@ import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { dash } from '@better-auth/infra'
-import { username } from 'better-auth/plugins'
+import { admin, customSession, username } from 'better-auth/plugins'
 import { betterAuth, type BetterAuthOptions } from 'better-auth/minimal'
 
 import { RESTRICTED_USERNAMES } from '@/lib/constants'
@@ -120,6 +120,7 @@ export const auth = (env: CloudflareBindings): ReturnType<typeof betterAuth<any>
       },
     },
     plugins: [
+      admin(),
       username({
         usernameValidator: (username) => {
           const normalized = username.trim().toLowerCase()
@@ -137,6 +138,13 @@ export const auth = (env: CloudflareBindings): ReturnType<typeof betterAuth<any>
       dash({
         apiKey: env.BETTER_AUTH_API_KEY,
       }),
+      customSession(async ({ user, session }) => {
+        // now both user and session will infer the fields added by plugins and your custom fields
+        return {
+          user,
+          session,
+        }
+      }, options), // pass options here
     ],
 
     ...options,
