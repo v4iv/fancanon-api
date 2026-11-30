@@ -29,7 +29,7 @@
     "@sentry/cloudflare": "^11.19.0",
     "@sentry/hono": "^11.19.0",
     "@valibot/to-json-schema": "^1.8.0",
-    "better-auth": "^1.7.28",
+    "better-auth": "^1.7.29",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
@@ -40,13 +40,13 @@
     "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.9.2",
+    "@cloudflare/vitest-plugin": "^1.10.1",
     "@eslint/js": "^10.0.1",
     "@sentry/cli": "^3.8.2",
     "@types/node": "^26.6.11",
     "@types/slug": "^5.0.9",
     "@upstash/redis": "^1.41.1",
-    "auth": "^1.7.28",
+    "auth": "^1.7.29",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.9",
@@ -55,6 +55,6 @@
     "tsx": "^4.23.15",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.169.1"
   }
 }
