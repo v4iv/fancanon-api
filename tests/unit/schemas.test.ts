@@ -3,6 +3,7 @@ import * as v from 'valibot'
 
 import { fanoutRequestSchema, feedParamSchema, feedQuerySchema } from '@/routes/v1/feed/schema'
 import { searchQuerySchema } from '@/routes/v1/search/schema'
+import { searchRequestQuerySchema as tagSearchQuerySchema } from '@/routes/v1/tags/schema'
 import { ChapterEmbedSchema, FanoutMessageSchema } from '@/lib/types'
 import { DEFAULT_LIMIT, DEFAULT_PAGE } from '@/lib/constants'
 
@@ -102,6 +103,32 @@ describe('Search Schemas', () => {
       includeTags: 'angst',
     })
     expect(parsed.includeTags).toEqual(['angst'])
+  })
+})
+
+describe('Tag Search Schema', () => {
+  it('allows empty q and omitted types', () => {
+    const parsed = v.parse(tagSearchQuerySchema, {})
+    expect(parsed.q).toBe('')
+    expect(parsed.types).toBeUndefined()
+    expect(parsed.limit).toBe(10)
+  })
+
+  it('parses single, array, and comma-separated types', () => {
+    expect(v.parse(tagSearchQuerySchema, { q: 'angst', types: 'FREEFORM' }).types).toEqual([
+      'FREEFORM',
+    ])
+    expect(
+      v.parse(tagSearchQuerySchema, { q: 'angst', types: ['FREEFORM', 'FANDOM_FREEFORM'] }).types,
+    ).toEqual(['FREEFORM', 'FANDOM_FREEFORM'])
+    expect(
+      v.parse(tagSearchQuerySchema, { q: 'angst', types: 'FREEFORM,FANDOM_FREEFORM' }).types,
+    ).toEqual(['FREEFORM', 'FANDOM_FREEFORM'])
+  })
+
+  it('rejects empty or invalid types', () => {
+    expect(() => v.parse(tagSearchQuerySchema, { q: 'angst', types: '' })).toThrow()
+    expect(() => v.parse(tagSearchQuerySchema, { q: 'angst', types: 'INVALID' })).toThrow()
   })
 })
 

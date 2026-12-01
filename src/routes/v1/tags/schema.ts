@@ -60,14 +60,27 @@ export const requestQuerySchema = v.object({
 })
 
 export const searchRequestQuerySchema = v.object({
-  q: v.pipe(
-    v.string(),
-    v.trim(),
-    v.nonEmpty('Search query is required!'),
-    v.minLength(1, 'Search query must be atleast 1 characters'),
-    v.maxLength(30, 'Search query cannot be longer than 30 characters'),
+  q: v.fallback(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.maxLength(30, 'Search query cannot be longer than 30 characters'),
+    ),
+    '',
   ),
-  type: TagTypeSchema,
+  types: v.optional(
+    v.pipe(
+      v.union([v.string(), v.array(v.string())]),
+      v.transform((val) =>
+        (Array.isArray(val) ? val : [val])
+          .flatMap((t) => t.split(','))
+          .map((t) => t.trim())
+          .filter(Boolean),
+      ),
+      v.nonEmpty('At least one tag type is required when types is provided'),
+      v.array(TagTypeSchema),
+    ),
+  ),
   limit: v.fallback(
     v.pipe(
       v.string(),

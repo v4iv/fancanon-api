@@ -39,14 +39,16 @@ app.get(
   validator('query', searchRequestQuerySchema),
   withDatabase,
   async (c) => {
-    const { q: query, type, limit } = c.req.valid('query')
+    const { q: query, types: requestedTypes, limit } = c.req.valid('query')
+
+    if (query.length === 0) {
+      return c.json([], { status: 200 })
+    }
 
     const db = c.get('db')
 
-    const types: (typeof tagTypeEnum.enumValues)[number][] =
-      type === 'FREEFORM'
-        ? ['FREEFORM', 'FANDOM_FREEFORM']
-        : [type as (typeof tagTypeEnum.enumValues)[number]]
+    const types =
+      requestedTypes && requestedTypes.length > 0 ? requestedTypes : [...tagTypeEnum.enumValues]
 
     try {
       const pattern = `%${query}%`
