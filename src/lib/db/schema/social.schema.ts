@@ -1,23 +1,36 @@
-import { relations } from 'drizzle-orm'
+import { relations, sql } from 'drizzle-orm'
 import {
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
 import { cuid } from '@/lib/utils'
+import type { DuplicateReportEntry, ReportContentSnapshot } from '@/lib/types'
 import { chapter, story, user } from '@/lib/db/schema'
 
 export const reportStatusEnum = pgEnum('report_status', [
   'PENDING',
-  'REVIEWED',
+  'REVIEWING',
   'RESOLVED',
   'REJECTED',
+  'APPEALED',
+])
+
+export const reportPriorityEnum = pgEnum('report_priority', ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'])
+
+export const reportTargetTypeEnum = pgEnum('report_target_type', [
+  'STORY',
+  'CHAPTER',
+  'COMMENT',
+  'USER',
 ])
 
 export const like = pgTable(
@@ -148,22 +161,20 @@ export const report = pgTable(
   {
     id: cuid(),
     reportedById: text('reported_by_id').references(() => user.id),
-    storyId: text('story_id').references(() => story.id, {
-      onDelete: 'cascade',
-    }),
-    chapterId: text('chapter_id').references(() => chapter.id, {
-      onDelete: 'cascade',
-    }),
-    commentId: text('comment_id').references(() => comment.id, {
-      onDelete: 'cascade',
-    }),
-    userId: text('user_id').references(() => user.id, {
-      onDelete: 'cascade',
-    }),
+    targetType: reportTargetTypeEnum('target_type').notNull(),
+    targetId: text('target_id').notNull(),
     reason: text('reason').notNull(),
     description: text('description'),
     status: reportStatusEnum('status').default('PENDING').notNull(),
-    resolvedById: text('resolved_by_id').references(() => user.id),
+    priority: reportPriorityEnum('priority').default('MEDIUM').notNull(),
+    reportCount: integer('report_count').default(1).notNull(),
+    duplicateReports: jsonb('duplicate_reports')
+      .$type<DuplicateReportEntry[]>()
+      .default([])
+      .notNull(),
+    contentSnapshot: jsonb('content_snapshot').$type<ReportContentSnapshot>().notNull(),
+    assignedToId: text('assigned_to_id').references(() => user.id),
+    resolutionNotes: text('resolution_notes'),
     resolvedAt: timestamp('resolved_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at')
@@ -173,10 +184,12 @@ export const report = pgTable(
   },
   (table) => [
     index('report_status_idx').on(table.status),
-    index('report_story_id_idx').on(table.storyId),
-    index('report_chapter_id_idx').on(table.chapterId),
-    index('report_comment_id_idx').on(table.commentId),
-    index('report_user_id_idx').on(table.userId),
+    index('report_priority_idx').on(table.priority),
+    index('report_target_idx').on(table.targetType, table.targetId),
+    index('report_assigned_to_idx').on(table.assignedToId),
+    uniqueIndex('report_active_target_unique_idx')
+      .on(table.targetType, table.targetId)
+      .where(sql`${table.status} IN ('PENDING', 'REVIEWING', 'APPEALED')`),
   ],
 )
 
@@ -273,8 +286,6 @@ export const commentRelations = relations(comment, ({ one, many }) => ({
   }),
 
   likes: many(commentLike),
-
-  reports: many(report),
 }))
 
 export const commentLikeRelations = relations(commentLike, ({ one }) => ({
@@ -296,31 +307,10 @@ export const reportRelations = relations(report, ({ one }) => ({
     relationName: 'reports',
   }),
 
-  reportedUser: one(user, {
-    fields: [report.userId],
+  assignedTo: one(user, {
+    fields: [report.assignedToId],
     references: [user.id],
-    relationName: 'reports_received',
-  }),
-
-  resolvedBy: one(user, {
-    fields: [report.resolvedById],
-    references: [user.id],
-    relationName: 'reports_resolved',
-  }),
-
-  story: one(story, {
-    fields: [report.storyId],
-    references: [story.id],
-  }),
-
-  chapter: one(chapter, {
-    fields: [report.chapterId],
-    references: [chapter.id],
-  }),
-
-  comment: one(comment, {
-    fields: [report.commentId],
-    references: [comment.id],
+    relationName: 'reports_assigned',
   }),
 }))
 
