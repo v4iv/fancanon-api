@@ -28,6 +28,10 @@ export const tagTypeEnum = pgEnum('tag_type', [
   'FREEFORM',
 ])
 
+export const visibilityEnum = pgEnum('visibility', ['PUBLIC', 'UNLISTED', 'QUARANTINED'])
+
+export const chapterStatusEnum = pgEnum('chapter_status', ['DRAFT', 'BETA', 'PUBLISHED'])
+
 export const category = pgTable('category', {
   id: cuid(),
   createdById: text('created_by_id').references(() => user.id),
@@ -71,6 +75,9 @@ export const story = pgTable(
     title: text('title').notNull(),
     description: text('description'),
     contentRating: contentRatingEnum('content_rating').default('GENERAL').notNull(),
+    visibility: visibilityEnum('visibility').default('PUBLIC').notNull(),
+    ratingLocked: boolean('rating_locked').default(false).notNull(),
+    warningsLocked: boolean('warnings_locked').default(false).notNull(),
     language: varchar('language').default('english').notNull(),
     completed: boolean('completed').default(false).notNull(),
 
@@ -107,6 +114,7 @@ export const story = pgTable(
       'gin',
       sql`coalesce(${table.description}, '') gin_trgm_ops`,
     ),
+    index('story_visibility_idx').on(table.visibility),
   ],
 )
 
@@ -127,6 +135,8 @@ export const chapter = pgTable(
     chapterIndex: integer('chapter_index'),
     title: text('title').notNull(),
     content: text('content').notNull(),
+    status: chapterStatusEnum('status').default('PUBLISHED').notNull(),
+    visibility: visibilityEnum('visibility').default('PUBLIC').notNull(),
     embed: jsonb('embed').$type<ChapterEmbedType | null>(),
 
     // stats
@@ -142,6 +152,7 @@ export const chapter = pgTable(
   },
   (table) => [
     unique('chapter_story_id_chapter_index_unique').on(table.storyId, table.chapterIndex),
+    index('chapter_status_visibility_idx').on(table.status, table.visibility),
   ],
 )
 
