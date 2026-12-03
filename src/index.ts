@@ -23,6 +23,7 @@ import { analytics } from '@/routes/v1/analytics'
 import { dashboard } from '@/routes/v1/dashboard'
 import { notifications } from '@/routes/v1/notifications'
 import { collectibles } from '@/routes/v1/collectibles'
+import { auditLogs } from '@/routes/internal/audit-logs'
 
 const app = new Hono<AppContext>()
 
@@ -131,6 +132,7 @@ app.route('/v1/dashboard', dashboard)
 app.route('/v1/notifications', notifications)
 app.route('/v1/collectibles', collectibles)
 app.route('/v1/badges', collectibles)
+app.route('/internal/audit-logs', auditLogs)
 
 // OpenAPI spec to be consumed by Scalar/Swagger
 app.get(
