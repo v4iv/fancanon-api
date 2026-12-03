@@ -61,13 +61,13 @@
   //     "bucket_name": "my-bucket"
   //   }
   // ],
-  // "d1_databases": [
-  //   {
-  //     "binding": "MY_DB",
-  //     "database_name": "my-database",
-  //     "database_id": ""
-  //   }
-  // ],
+  "d1_databases": [
+    {
+      "binding": "AUDIT_DB",
+      "database_name": "fancanon-audit-log",
+      "database_id": "7469db4a-9a65-41e0-88a9-be1cee964db0",
+    },
+  ],
   // "ai": {
   //   "binding": "AI"
   // },

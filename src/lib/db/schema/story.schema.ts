@@ -16,7 +16,7 @@ import {
 
 import { cuid } from '@/lib/utils'
 import { ChapterEmbedType } from '@/lib/types'
-import { activity, bookmark, comment, like, readLater, report, user } from '@/lib/db/schema'
+import { activity, bookmark, comment, like, readLater, user } from '@/lib/db/schema'
 
 export const contentRatingEnum = pgEnum('content_rating', ['GENERAL', 'TEEN', 'MATURE', 'EXPLICIT'])
 
@@ -235,7 +235,6 @@ export const storyRelations = relations(story, ({ one, many }) => ({
   fandoms: many(storyFandom),
   likes: many(like),
   readLaters: many(readLater),
-  reports: many(report),
   activities: many(activity),
 }))
 
@@ -252,7 +251,6 @@ export const chapterRelations = relations(chapter, ({ one, many }) => ({
 
   bookmarks: many(bookmark),
   comments: many(comment),
-  reports: many(report),
   activities: many(activity),
 }))
 

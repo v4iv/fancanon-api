@@ -160,11 +160,8 @@ export const userRelations = relations(user, ({ many }) => ({
   reports: many(report, {
     relationName: 'reports',
   }),
-  reportsReceived: many(report, {
-    relationName: 'reports_received',
-  }),
-  reportsResolved: many(report, {
-    relationName: 'reports_resolved',
+  reportsAssigned: many(report, {
+    relationName: 'reports_assigned',
   }),
 
   // collectibles

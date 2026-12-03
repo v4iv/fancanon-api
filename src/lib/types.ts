@@ -5,6 +5,9 @@ import {
   activityVerbEnum,
   collectibleCategoryEnum,
   contentRatingEnum,
+  reportPriorityEnum,
+  reportStatusEnum,
+  reportTargetTypeEnum,
   tagTypeEnum,
 } from '@/lib/db/schema'
 
@@ -12,6 +15,64 @@ export const ContentRatingSchema = v.picklist(contentRatingEnum.enumValues)
 export const TagTypeSchema = v.picklist(tagTypeEnum.enumValues)
 export const LanguageSchema = v.enum(Languages)
 export const CompletionSchema = v.picklist(['any', 'ongoing', 'completed'])
+export const ReportStatusSchema = v.picklist(reportStatusEnum.enumValues)
+export const ReportPrioritySchema = v.picklist(reportPriorityEnum.enumValues)
+export const ReportTargetTypeSchema = v.picklist(reportTargetTypeEnum.enumValues)
+
+export type ReportStatus = v.InferOutput<typeof ReportStatusSchema>
+export type ReportPriority = v.InferOutput<typeof ReportPrioritySchema>
+export type ReportTargetType = v.InferOutput<typeof ReportTargetTypeSchema>
+
+export const DuplicateReportEntrySchema = v.object({
+  reason: v.string(),
+  description: v.nullable(v.string()),
+  reportedAt: v.string(),
+})
+
+export type DuplicateReportEntry = v.InferOutput<typeof DuplicateReportEntrySchema>
+
+export const ReportContentSnapshotSchema = v.variant('targetType', [
+  v.object({
+    targetType: v.literal('STORY'),
+    id: v.string(),
+    authorId: v.string(),
+    title: v.string(),
+    description: v.nullable(v.string()),
+    contentRating: v.string(),
+    language: v.string(),
+    updatedAt: v.string(),
+  }),
+  v.object({
+    targetType: v.literal('CHAPTER'),
+    id: v.string(),
+    storyId: v.string(),
+    authorId: v.string(),
+    chapterIndex: v.nullable(v.number()),
+    title: v.string(),
+    content: v.string(),
+    updatedAt: v.string(),
+  }),
+  v.object({
+    targetType: v.literal('COMMENT'),
+    id: v.string(),
+    chapterId: v.string(),
+    authorId: v.string(),
+    parentId: v.nullable(v.string()),
+    content: v.string(),
+    updatedAt: v.string(),
+  }),
+  v.object({
+    targetType: v.literal('USER'),
+    id: v.string(),
+    name: v.string(),
+    username: v.nullable(v.string()),
+    displayUsername: v.nullable(v.string()),
+    image: v.nullable(v.string()),
+    updatedAt: v.string(),
+  }),
+])
+
+export type ReportContentSnapshot = v.InferOutput<typeof ReportContentSnapshotSchema>
 
 export const UserSchema = v.object({
   id: v.string(),
