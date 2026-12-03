@@ -1,8 +1,13 @@
 import { auth } from '@/lib/auth'
 import type { Database } from '@/lib/db'
 
+export type AppBindings = CloudflareBindings & {
+  AUDIT_DB: D1Database
+  AUDIT_API_SECRET: string
+}
+
 export type AppContext = {
-  Bindings: CloudflareBindings
+  Bindings: AppBindings
   Variables: {
     db: Database
     user: typeof auth.$Infer.Session.user | null
