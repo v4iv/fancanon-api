@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import * as v from 'valibot'
 // import { sValidator as validator } from '@hono/standard-validator'
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { describeRoute, resolver, validator } from 'hono-openapi'
 import { captureException } from '@sentry/hono/cloudflare'
 
@@ -25,7 +25,7 @@ import {
   hydrateRankedStories,
 } from '@/lib/helpers/feed-helper'
 import {
-  publicStoryFilter,
+  publicFeedStoryFilter,
   storyWithForUser,
   visibleFeedItemWhere,
 } from '@/lib/helpers/story-helper'
@@ -155,7 +155,7 @@ app.get(
 
     try {
       const latest = await db.query.story.findMany({
-        where: publicStoryFilter(),
+        where: publicFeedStoryFilter(),
         orderBy: desc(story.createdAt),
         limit,
         offset,
@@ -165,7 +165,7 @@ app.get(
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(story)
-        .where(publicStoryFilter())
+        .where(publicFeedStoryFilter())
 
       const totalPages = Math.ceil(totalCount / limit)
       const hasMore = page < totalPages
@@ -222,6 +222,7 @@ app.get(
 
       const rankedStories = await getRankedStories({
         db,
+        extraWhere: gt(story.chapterCount, 0),
         scoreSql: weightedScore,
         gravity: TRENDING_GRAVITY,
         limit,
@@ -243,7 +244,7 @@ app.get(
       const scoreMap = Object.fromEntries(rankedStories.map((s) => [s.id, s.score]))
 
       const stories = await db.query.story.findMany({
-        where: and(inArray(story.id, storyIds), publicStoryFilter()),
+        where: and(inArray(story.id, storyIds), publicFeedStoryFilter()),
         with: {
           author: { columns: { id: true, username: true } },
           tags: {
@@ -278,7 +279,7 @@ app.get(
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(story)
-        .where(publicStoryFilter())
+        .where(publicFeedStoryFilter())
 
       const totalPages = Math.ceil(totalCount / limit)
       const hasMore = page < totalPages
@@ -512,7 +513,11 @@ app.get(
       completion,
     })
 
-    const combinedWhere = filterWhere ? and(categoryExists, filterWhere) : categoryExists
+    const combinedWhere = and(
+      gt(story.chapterCount, 0),
+      categoryExists,
+      ...(filterWhere ? [filterWhere] : []),
+    )!
 
     try {
       const hotRows = await getRankedStories({
@@ -538,7 +543,7 @@ app.get(
         .innerJoin(fandom, eq(fandom.id, storyFandom.fandomId))
         .where(
           and(
-            publicStoryFilter(),
+            publicFeedStoryFilter(),
             filterWhere
               ? and(eq(fandom.categoryId, categoryRow.id), filterWhere)
               : eq(fandom.categoryId, categoryRow.id),

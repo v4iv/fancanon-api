@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or, type SQL } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, ne, or, type SQL } from 'drizzle-orm'
 
 import type { Database } from '@/lib/db'
 import {
@@ -18,6 +18,10 @@ type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 export function publicStoryFilter(): SQL {
   return eq(story.visibility, 'PUBLIC')
+}
+
+export function publicFeedStoryFilter(): SQL {
+  return and(publicStoryFilter(), gt(story.chapterCount, 0))!
 }
 
 export function publishedChapterFilter(): SQL {
@@ -56,7 +60,7 @@ export function visibleFeedItemWhere(db: Database, ownerId: string): SQL {
     .leftJoin(chapter, eq(chapter.id, activity.chapterId))
     .where(
       and(
-        or(isNull(activity.storyId), publicStoryFilter()),
+        or(isNull(activity.storyId), publicFeedStoryFilter()),
         or(isNull(activity.chapterId), publishedChapterFilter()),
       ),
     )

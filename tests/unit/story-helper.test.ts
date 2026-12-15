@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   getReadableChapter,
+  publicFeedStoryFilter,
   publicStoryFilter,
   publishedChapterFilter,
   readableChapterFilter,
@@ -16,6 +17,13 @@ describe('story-helper visibility & status filters', () => {
     const query = dialect.sqlToQuery(publicStoryFilter())
     expect(query.sql).toContain('"story"."visibility" = $1')
     expect(query.params).toEqual(['PUBLIC'])
+  })
+
+  it('publicFeedStoryFilter restricts to PUBLIC stories with chapterCount > 0', () => {
+    const query = dialect.sqlToQuery(publicFeedStoryFilter())
+    expect(query.sql).toContain('"story"."visibility" = $1')
+    expect(query.sql).toContain('"story"."chapter_count" > $2')
+    expect(query.params).toEqual(['PUBLIC', 0])
   })
 
   it('publishedChapterFilter restricts to chapter.visibility = PUBLIC and chapter.status = PUBLISHED', () => {
