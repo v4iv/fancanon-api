@@ -24,7 +24,11 @@ import {
   getRankedStories,
   hydrateRankedStories,
 } from '@/lib/helpers/feed-helper'
-import { storyWithForUser } from '@/lib/helpers/story-helper'
+import {
+  publicStoryFilter,
+  storyWithForUser,
+  visibleFeedItemWhere,
+} from '@/lib/helpers/story-helper'
 import {
   fanoutRequestSchema,
   fanoutResponseSchema,
@@ -68,8 +72,9 @@ app.get(
     const offset = (page - 1) * limit
 
     try {
+      const feedWhere = visibleFeedItemWhere(db, userId)
       const items = await db.query.feedItem.findMany({
-        where: eq(feedItem.ownerId, userId),
+        where: feedWhere,
         orderBy: (fi, { desc }) => desc(fi.createdAt),
         limit,
         offset,
@@ -99,7 +104,7 @@ app.get(
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(feedItem)
-        .where(eq(feedItem.ownerId, userId))
+        .where(feedWhere)
 
       const totalPages = Math.max(1, Math.ceil(totalCount / limit))
       const hasMore = page < totalPages
@@ -150,6 +155,7 @@ app.get(
 
     try {
       const latest = await db.query.story.findMany({
+        where: publicStoryFilter(),
         orderBy: desc(story.createdAt),
         limit,
         offset,
@@ -159,6 +165,7 @@ app.get(
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(story)
+        .where(publicStoryFilter())
 
       const totalPages = Math.ceil(totalCount / limit)
       const hasMore = page < totalPages
@@ -236,7 +243,7 @@ app.get(
       const scoreMap = Object.fromEntries(rankedStories.map((s) => [s.id, s.score]))
 
       const stories = await db.query.story.findMany({
-        where: inArray(story.id, storyIds),
+        where: and(inArray(story.id, storyIds), publicStoryFilter()),
         with: {
           author: { columns: { id: true, username: true } },
           tags: {
@@ -271,6 +278,7 @@ app.get(
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(story)
+        .where(publicStoryFilter())
 
       const totalPages = Math.ceil(totalCount / limit)
       const hasMore = page < totalPages
@@ -322,7 +330,7 @@ app.get(
       const [{ count: unseenCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(feedItem)
-        .where(and(eq(feedItem.ownerId, userId), isNull(feedItem.seenAt)))
+        .where(and(visibleFeedItemWhere(db, userId), isNull(feedItem.seenAt)))
 
       return c.json({ success: true, unseenCount }, { status: 200 })
     } catch (err) {
@@ -529,9 +537,12 @@ app.get(
         .innerJoin(storyFandom, eq(storyFandom.storyId, story.id))
         .innerJoin(fandom, eq(fandom.id, storyFandom.fandomId))
         .where(
-          filterWhere
-            ? and(eq(fandom.categoryId, categoryRow.id), filterWhere)
-            : eq(fandom.categoryId, categoryRow.id),
+          and(
+            publicStoryFilter(),
+            filterWhere
+              ? and(eq(fandom.categoryId, categoryRow.id), filterWhere)
+              : eq(fandom.categoryId, categoryRow.id),
+          ),
         )
 
       const totalPages = Math.ceil(totalCount / limit)
