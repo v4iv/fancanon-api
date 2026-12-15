@@ -9,6 +9,7 @@ import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
 import { CommentType } from '@/lib/types'
 import { bookmark, chapter, comment, commentLike, story } from '@/lib/db/schema'
+import { getReadableChapter } from '@/lib/helpers/story-helper'
 import { requestParamSchema, requestQuerySchema, commentsResponseSchema } from './schema'
 
 const app = new Hono<AppContext>()
@@ -107,6 +108,11 @@ app.get(
     const db = c.get('db')
 
     try {
+      const readable = await getReadableChapter(db, chapterId, userId)
+      if (!readable) {
+        return c.json({ success: false }, { status: 404 })
+      }
+
       const [created] = await db
         .insert(bookmark)
         .values({ userId, chapterId })
@@ -197,6 +203,11 @@ app.get(
     const db = c.get('db')
 
     try {
+      const readable = await getReadableChapter(db, chapterId, userId)
+      if (!readable) {
+        return c.json({ success: false }, { status: 404 })
+      }
+
       // Step 1: paginate ONLY top-level comments — bounded by `limit`, not
       // by total comments on the chapter.
       const topLevel = await db.query.comment.findMany({

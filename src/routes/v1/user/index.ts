@@ -7,7 +7,12 @@ import { captureException } from '@sentry/hono/cloudflare'
 
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
-import { storyWithForUser } from '@/lib/helpers/story-helper'
+import {
+  publicStoryFilter,
+  publicStoryIds,
+  publishedChapterFilter,
+  storyWithForUser,
+} from '@/lib/helpers/story-helper'
 import {
   user as userTable,
   bookmark,
@@ -59,9 +64,10 @@ app.get(
     const offset = (page - 1) * limit
 
     try {
+      const likeWhere = and(eq(like.userId, userId), inArray(like.storyId, publicStoryIds(db)))
       const [likedRows, [{ count: totalCount }]] = await Promise.all([
         db.query.like.findMany({
-          where: eq(like.userId, userId),
+          where: likeWhere,
           orderBy: desc(like.createdAt),
           limit,
           offset,
@@ -74,7 +80,7 @@ app.get(
         db
           .select({ count: sql<number>`count(*)`.mapWith(Number) })
           .from(like)
-          .where(eq(like.userId, userId)),
+          .where(likeWhere),
       ])
 
       const likes = likedRows.map((row) => ({
@@ -135,9 +141,13 @@ app.get(
     const offset = (page - 1) * limit
 
     try {
+      const readLaterWhere = and(
+        eq(readLater.userId, userId),
+        inArray(readLater.storyId, publicStoryIds(db)),
+      )
       const [readLaterRows, [{ count: totalCount }]] = await Promise.all([
         db.query.readLater.findMany({
-          where: eq(readLater.userId, userId),
+          where: readLaterWhere,
           orderBy: desc(readLater.createdAt),
           limit,
           offset,
@@ -150,7 +160,7 @@ app.get(
         db
           .select({ count: sql<number>`count(*)`.mapWith(Number) })
           .from(readLater)
-          .where(eq(readLater.userId, userId)),
+          .where(readLaterWhere),
       ])
 
       const readLaters = readLaterRows.map((row) => ({
@@ -294,6 +304,12 @@ app.get(
       // dedup at the DB level — one row per distinct bookmarked
       // story, ranked by the most recent bookmark within that story.
       // Pagination happens here, on stories, not on raw bookmark rows.
+      const visibleBookmarkWhere = and(
+        eq(bookmark.userId, userId),
+        publicStoryFilter(),
+        publishedChapterFilter(),
+      )
+
       const rankedStoryIds = await db
         .select({
           storyId: chapter.storyId,
@@ -301,7 +317,8 @@ app.get(
         })
         .from(bookmark)
         .innerJoin(chapter, eq(chapter.id, bookmark.chapterId))
-        .where(eq(bookmark.userId, userId))
+        .innerJoin(story, eq(story.id, chapter.storyId))
+        .where(visibleBookmarkWhere)
         .groupBy(chapter.storyId)
         .orderBy(desc(sql`max(${bookmark.createdAt})`))
         .limit(limit)
@@ -316,7 +333,7 @@ app.get(
 
       // hydrate story + author for just this page's stories.
       const stories = await db.query.story.findMany({
-        where: inArray(story.id, storyIds),
+        where: and(inArray(story.id, storyIds), publicStoryFilter()),
         columns: { id: true, title: true, description: true, createdAt: true, updatedAt: true },
         with: {
           author: { columns: { username: true } },
@@ -334,7 +351,13 @@ app.get(
         })
         .from(bookmark)
         .innerJoin(chapter, eq(chapter.id, bookmark.chapterId))
-        .where(and(eq(bookmark.userId, userId), inArray(chapter.storyId, storyIds)))
+        .where(
+          and(
+            eq(bookmark.userId, userId),
+            inArray(chapter.storyId, storyIds),
+            publishedChapterFilter(),
+          ),
+        )
 
       const chaptersByStory = new Map<
         string,
@@ -373,7 +396,8 @@ app.get(
         .select({ count: sql<number>`count(distinct ${chapter.storyId})`.mapWith(Number) })
         .from(bookmark)
         .innerJoin(chapter, eq(chapter.id, bookmark.chapterId))
-        .where(eq(bookmark.userId, userId))
+        .innerJoin(story, eq(story.id, chapter.storyId))
+        .where(visibleBookmarkWhere)
 
       const hasMore = page * limit < totalCount
       const totalPages = Math.ceil(totalCount / limit)
@@ -576,9 +600,10 @@ app.get(
     }
 
     try {
+      const storyWhere = and(eq(story.authorId, targetUser.id), publicStoryFilter())
       const [stories, [{ count: totalCount }]] = await Promise.all([
         db.query.story.findMany({
-          where: eq(story.authorId, targetUser.id),
+          where: storyWhere,
           orderBy: desc(story.createdAt),
           limit,
           offset,
@@ -587,7 +612,7 @@ app.get(
         db
           .select({ count: sql<number>`count(*)`.mapWith(Number) })
           .from(story)
-          .where(eq(story.authorId, targetUser.id)),
+          .where(storyWhere),
       ])
 
       const totalPages = Math.ceil(totalCount / limit)

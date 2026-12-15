@@ -8,6 +8,7 @@ import { captureException } from '@sentry/hono/cloudflare'
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
 import { history } from '@/lib/db/schema'
+import { visibleHistoryWhere } from '@/lib/helpers/story-helper'
 import { requestParamSchema, requestQuerySchema, responseSchema } from './schema'
 
 const app = new Hono<AppContext>()
@@ -42,8 +43,9 @@ app.get(
     const offset = (page - 1) * limit
 
     try {
+      const historyWhere = visibleHistoryWhere(db, userId)
       const items = await db.query.history.findMany({
-        where: eq(history.userId, userId),
+        where: historyWhere,
         orderBy: desc(history.lastViewedAt),
         limit,
         offset,
@@ -63,7 +65,7 @@ app.get(
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(history)
-        .where(eq(history.userId, userId))
+        .where(historyWhere)
 
       const totalPages = Math.max(1, Math.ceil(totalCount / limit))
       const hasMore = page < totalPages
