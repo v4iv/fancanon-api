@@ -3,21 +3,28 @@ import * as v from 'valibot'
 import { Languages } from '@/lib/constants'
 import {
   activityVerbEnum,
+  chapterStatusEnum,
   collectibleCategoryEnum,
   contentRatingEnum,
   reportPriorityEnum,
   reportStatusEnum,
   reportTargetTypeEnum,
   tagTypeEnum,
+  visibilityEnum,
 } from '@/lib/db/schema'
 
 export const ContentRatingSchema = v.picklist(contentRatingEnum.enumValues)
 export const TagTypeSchema = v.picklist(tagTypeEnum.enumValues)
+export const VisibilitySchema = v.picklist(visibilityEnum.enumValues)
+export const ChapterStatusSchema = v.picklist(chapterStatusEnum.enumValues)
 export const LanguageSchema = v.enum(Languages)
 export const CompletionSchema = v.picklist(['any', 'ongoing', 'completed'])
 export const ReportStatusSchema = v.picklist(reportStatusEnum.enumValues)
 export const ReportPrioritySchema = v.picklist(reportPriorityEnum.enumValues)
 export const ReportTargetTypeSchema = v.picklist(reportTargetTypeEnum.enumValues)
+
+export type VisibilityType = v.InferOutput<typeof VisibilitySchema>
+export type ChapterStatusType = v.InferOutput<typeof ChapterStatusSchema>
 
 export type ReportStatus = v.InferOutput<typeof ReportStatusSchema>
 export type ReportPriority = v.InferOutput<typeof ReportPrioritySchema>

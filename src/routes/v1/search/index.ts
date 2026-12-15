@@ -7,7 +7,7 @@ import { captureException } from '@sentry/hono/cloudflare'
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
 import { story, tag } from '@/lib/db/schema'
-import { storyWithForUser } from '@/lib/helpers/story-helper'
+import { publicStoryFilter, storyWithForUser } from '@/lib/helpers/story-helper'
 import { searchQuerySchema, searchResponseSchema } from './schema'
 import { SIMILARITY_THRESHOLD, WORD_SIMILARITY_THRESHOLD } from '@/lib/constants'
 
@@ -179,7 +179,7 @@ app.get(
           )`)
         }
 
-        const filters: SQL[] = [or(...searchConditions)!]
+        const filters: SQL[] = [publicStoryFilter(), or(...searchConditions)!]
 
         if (languages && languages.length > 0) {
           filters.push(inArray(story.language, languages))

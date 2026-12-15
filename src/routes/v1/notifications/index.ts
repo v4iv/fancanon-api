@@ -8,6 +8,7 @@ import { captureException } from '@sentry/hono/cloudflare'
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
 import { notification } from '@/lib/db/schema'
+import { visibleNotificationWhere } from '@/lib/helpers/story-helper'
 import {
   requestQuerySchema,
   requestSchema,
@@ -47,9 +48,10 @@ app.get(
     const offset = (page - 1) * limit
 
     try {
+      const notificationWhere = visibleNotificationWhere(db, userId)
       const [notifications, counts] = await Promise.all([
         db.query.notification.findMany({
-          where: eq(notification.ownerId, userId),
+          where: notificationWhere,
           orderBy: desc(notification.createdAt),
           limit,
           offset,
@@ -80,7 +82,7 @@ app.get(
             ),
           })
           .from(notification)
-          .where(eq(notification.ownerId, userId)),
+          .where(notificationWhere),
       ])
 
       const { total: totalCount, unseen: unseenCount } = counts[0]
@@ -187,7 +189,7 @@ app.get(
       const [{ count: unseenCount }] = await db
         .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(notification)
-        .where(and(eq(notification.ownerId, userId), isNull(notification.seenAt)))
+        .where(and(visibleNotificationWhere(db, userId), isNull(notification.seenAt)))
 
       return c.json({ success: true, unseenCount }, { status: 200 })
     } catch (err) {

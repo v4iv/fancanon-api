@@ -3,7 +3,7 @@ import { union } from 'drizzle-orm/pg-core'
 import { captureException } from '@sentry/hono/cloudflare'
 
 import { createDb, type Database } from '@/lib/db'
-import { storyWithForUser } from '@/lib/helpers/story-helper'
+import { publicStoryFilter, storyWithForUser } from '@/lib/helpers/story-helper'
 import { activity, chapter, feedItem, follow, like, readLater, story } from '@/lib/db/schema'
 import type { FanoutQueueMessage } from '@/lib/types'
 
@@ -35,7 +35,7 @@ export async function getRankedStories({
   const rank = sql<number>`${score} / POWER(${ageHours} + 2, ${gravity})`.mapWith(Number)
   const scoreCol = sql<number>`${score}`.mapWith(Number)
 
-  const baseWhere = sql`true`
+  const baseWhere = publicStoryFilter()
   const where = extraWhere ? and(baseWhere, extraWhere) : baseWhere
 
   return db
@@ -94,7 +94,7 @@ export async function hydrateRankedStories(
   if (ids.length === 0) return []
 
   const stories = await db.query.story.findMany({
-    where: inArray(story.id, ids),
+    where: and(inArray(story.id, ids), publicStoryFilter()),
     with: storyWithForUser(userId),
   })
 

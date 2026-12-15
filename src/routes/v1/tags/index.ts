@@ -19,7 +19,7 @@ import {
   getRankedStories,
   hydrateRankedStories,
 } from '@/lib/helpers/feed-helper'
-import { storyWithForUser } from '@/lib/helpers/story-helper'
+import { publicStoryFilter, storyWithForUser } from '@/lib/helpers/story-helper'
 
 const app = new Hono<AppContext>()
 
@@ -113,7 +113,11 @@ app.get(
     )`
 
     const filterWhere = buildStoryFilterSql({ languages, contentRating: ratings, completion })
-    const combinedWhere = filterWhere ? and(tagExists, filterWhere) : tagExists
+    const combinedWhere = and(
+      publicStoryFilter(),
+      tagExists,
+      ...(filterWhere ? [filterWhere] : []),
+    )!
 
     try {
       let sortedStories

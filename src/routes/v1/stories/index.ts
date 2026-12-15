@@ -1,13 +1,18 @@
 import { Hono } from 'hono'
 import * as v from 'valibot'
 // import { sValidator as validator } from '@hono/standard-validator'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { describeRoute, resolver, validator } from 'hono-openapi'
 import { captureException } from '@sentry/hono/cloudflare'
 
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
-import { storyWithForUser } from '@/lib/helpers/story-helper'
+import {
+  readableChapterFilter,
+  readableStoryFilter,
+  readableStoryIds,
+  storyWithForUser,
+} from '@/lib/helpers/story-helper'
 import { activity, bookmark, chapter, like, notification, readLater, story } from '@/lib/db/schema'
 import {
   storyParamSchema,
@@ -40,7 +45,7 @@ app.get(
     const db = c.get('db')
 
     const storyRow = await db.query.story.findFirst({
-      where: eq(story.id, storyId),
+      where: and(eq(story.id, storyId), readableStoryFilter(userId)),
       with: storyWithForUser(userId),
     })
 
@@ -147,7 +152,7 @@ app.get(
         const [updated] = await tx
           .update(story)
           .set({ likeCount: sql`${story.likeCount} + 1` })
-          .where(eq(story.id, storyId))
+          .where(and(eq(story.id, storyId), readableStoryFilter(userId)))
           .returning({ authorId: story.authorId })
 
         // storyId didn't reference a real story — roll back the like insert.
@@ -294,7 +299,7 @@ app.get(
         const [updated] = await tx
           .update(story)
           .set({ readLaterCount: sql`${story.readLaterCount} + 1` })
-          .where(eq(story.id, storyId))
+          .where(and(eq(story.id, storyId), readableStoryFilter(userId)))
           .returning({ id: story.id })
 
         if (!updated) {
@@ -398,7 +403,11 @@ app.get(
 
     try {
       const chapters = await db.query.chapter.findMany({
-        where: eq(chapter.storyId, storyId),
+        where: and(
+          eq(chapter.storyId, storyId),
+          inArray(chapter.storyId, readableStoryIds(db, storyId, userId)),
+          readableChapterFilter(userId),
+        ),
         orderBy: asc(chapter.chapterIndex),
         columns: {
           storyId: true,
@@ -444,10 +453,12 @@ app.get(
   withDatabase,
   async (c) => {
     const { storyId } = c.req.valid('param')
+    const user = c.get('user')
+    const userId = user?.id ?? ''
     const db = c.get('db')
 
     const storyRow = await db.query.story.findFirst({
-      where: eq(story.id, storyId),
+      where: and(eq(story.id, storyId), readableStoryFilter(userId)),
       columns: {
         contentRating: true,
       },
