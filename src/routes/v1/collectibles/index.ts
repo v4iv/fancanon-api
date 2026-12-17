@@ -5,6 +5,7 @@ import { captureException } from '@sentry/hono/cloudflare'
 
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
+import { formatErrorDetails } from '@/lib/utils'
 import { badge, story } from '@/lib/db/schema'
 import {
   activeBadgeFilter,
@@ -101,6 +102,8 @@ app.post(
 
       return c.json({ success: true, queued: true }, { status: 200 })
     } catch (err) {
+      const details = formatErrorDetails(err)
+      console.error(`[collectibles/evaluate] error: ${details.message}`, details)
       captureException(err)
       return c.json({ success: false, queued: false, message: 'Unexpected Error' }, { status: 500 })
     }

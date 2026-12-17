@@ -7,6 +7,7 @@ import { captureException } from '@sentry/hono/cloudflare'
 
 import { AppContext } from '@/types'
 import { withDatabase } from '@/lib/db'
+import { formatErrorDetails } from '@/lib/utils'
 import { LIKES_WEIGHT, READ_LATER_WEIGHT, TRENDING_GRAVITY } from '@/lib/constants'
 import {
   activity,
@@ -456,6 +457,8 @@ app.post(
 
       return c.json({ success: true, queued: true }, { status: 200 })
     } catch (err) {
+      const details = formatErrorDetails(err)
+      console.error(`[feed/fanout] error: ${details.message}`, details)
       captureException(err)
       return c.json({ success: false, queued: false, message: 'Unexpected Error' }, { status: 500 })
     }

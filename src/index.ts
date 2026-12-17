@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { HTTPException } from 'hono/http-exception'
 import { sentry, withSentry } from '@sentry/hono/cloudflare'
 import { openAPIRouteHandler } from 'hono-openapi'
 
 import { AppContext } from '@/types'
-import { getHostMatcher } from '@/lib/utils'
+import { formatErrorDetails, getHostMatcher } from '@/lib/utils'
 import { uwu } from './lib/assets/uwu'
 import { auth } from '@/lib/auth'
 import { handleFanoutBatch } from '@/lib/helpers/feed-helper'
@@ -42,6 +43,19 @@ app.use(
     tracesSampleRate: 0.1,
   })),
 )
+
+app.onError((err, c) => {
+  if (err instanceof HTTPException) {
+    return err.getResponse()
+  }
+
+  const details = formatErrorDetails(err)
+  console.error(
+    `[api] unhandled error (${c.req.method} ${c.req.path}): ${details.message}`,
+    details,
+  )
+  return c.json({ success: false, message: 'Internal Server Error' }, 500)
+})
 
 // cors
 app.use('*', async (c, next) => {
