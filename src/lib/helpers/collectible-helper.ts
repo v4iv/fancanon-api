@@ -1,7 +1,8 @@
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { captureException } from '@sentry/hono/cloudflare'
 
-import { closeDb, createDb, type Database } from '@/lib/db'
+import { closeDb, createDb, getConnectionString, type Database } from '@/lib/db'
+import { formatErrorDetails } from '@/lib/utils'
 import { activity, badge, notification, userBadge } from '@/lib/db/schema'
 import type { BadgeEvent, BadgeQueueMessage } from '@/lib/types'
 
@@ -153,7 +154,7 @@ export async function handleBadgeBatch(
   _ctx?: ExecutionContext,
 ) {
   console.info('[badge-batch] start', { count: batch.messages.length })
-  const db = createDb(env.HYPERDRIVE.connectionString)
+  const db = createDb(getConnectionString(env))
   const processed = new Set<string>()
 
   try {
@@ -178,7 +179,8 @@ export async function handleBadgeBatch(
         }
         message.ack()
       } catch (err) {
-        console.error('[badge-batch] message error', err)
+        const details = formatErrorDetails(err)
+        console.error(`[badge-batch] message error: ${details.message}`, details)
         captureException(err)
         message.retry()
       }

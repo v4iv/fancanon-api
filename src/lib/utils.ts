@@ -48,3 +48,28 @@ export function getHostMatcher(rawEnv: string) {
   cachedEnvString = rawEnv
   return cachedMatcher
 }
+
+/** Extracts message, code, cause, and stack from thrown errors for structured logging. */
+export function formatErrorDetails(err: unknown) {
+  if (!(err instanceof Error)) {
+    return { message: String(err), code: undefined, cause: undefined }
+  }
+
+  const errWithCode = err as Error & { code?: unknown }
+  const cause =
+    err.cause instanceof Error
+      ? {
+          message: err.cause.message,
+          code: (err.cause as Error & { code?: unknown }).code,
+        }
+      : err.cause !== undefined
+        ? String(err.cause)
+        : undefined
+
+  return {
+    message: err.message,
+    code: errWithCode.code,
+    cause,
+    stack: err.stack,
+  }
+}

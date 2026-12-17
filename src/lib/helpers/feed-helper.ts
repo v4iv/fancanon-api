@@ -2,7 +2,8 @@ import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import { union } from 'drizzle-orm/pg-core'
 import { captureException } from '@sentry/hono/cloudflare'
 
-import { closeDb, createDb, type Database } from '@/lib/db'
+import { closeDb, createDb, getConnectionString, type Database } from '@/lib/db'
+import { formatErrorDetails } from '@/lib/utils'
 import { publicStoryFilter, storyWithForUser } from '@/lib/helpers/story-helper'
 import { activity, chapter, feedItem, follow, like, readLater, story } from '@/lib/db/schema'
 import type { FanoutQueueMessage } from '@/lib/types'
@@ -187,7 +188,7 @@ export async function handleFanoutBatch(
   _ctx?: ExecutionContext,
 ) {
   console.info('[fanout-batch] start', { count: batch.messages.length })
-  const db = createDb(env.HYPERDRIVE.connectionString)
+  const db = createDb(getConnectionString(env))
   const processed = new Set<string>()
 
   try {
@@ -205,7 +206,8 @@ export async function handleFanoutBatch(
         }
         message.ack()
       } catch (err) {
-        console.error('[fanout-batch] message error', err)
+        const details = formatErrorDetails(err)
+        console.error(`[fanout-batch] message error: ${details.message}`, details)
         captureException(err)
         message.retry()
       }
