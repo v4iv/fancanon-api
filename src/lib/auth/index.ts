@@ -1,4 +1,3 @@
-import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { dash } from '@better-auth/infra'
@@ -6,6 +5,7 @@ import { admin, customSession, username } from 'better-auth/plugins'
 import { betterAuth, type BetterAuthOptions } from 'better-auth/minimal'
 
 import { RESTRICTED_USERNAMES } from '@/lib/constants'
+import { createPostgresClient } from '@/lib/db'
 import * as schema from '@/lib/db/schema'
 import { createRedis } from '@/lib/redis'
 import { redisSecondaryStorage } from '@/lib/auth/adapters/redis-secondary-storage'
@@ -67,7 +67,7 @@ export const auth = (env: CloudflareBindings): ReturnType<typeof betterAuth<any>
     throw new Error('DATABASE_URL is not set')
   }
 
-  const client = postgres(databaseUrl)
+  const client = createPostgresClient(databaseUrl)
 
   const redis = createRedis(env)
 
