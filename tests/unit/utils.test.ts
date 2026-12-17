@@ -57,29 +57,29 @@ describe('formatErrorDetails', () => {
 })
 
 describe('getConnectionString', () => {
-  it('prefers DIRECT_URL over DATABASE_URL and HYPERDRIVE', () => {
+  it('prefers HYPERDRIVE over DATABASE_URL and DIRECT_URL', () => {
     expect(
       getConnectionString({
         DIRECT_URL: 'postgres://direct',
         DATABASE_URL: 'postgres://pooler',
         HYPERDRIVE: { connectionString: 'postgres://hyperdrive' },
       }),
-    ).toBe('postgres://direct')
+    ).toBe('postgres://hyperdrive')
   })
 
-  it('falls back to DATABASE_URL then HYPERDRIVE', () => {
+  it('falls back to DATABASE_URL then DIRECT_URL', () => {
     expect(
       getConnectionString({
+        DIRECT_URL: 'postgres://direct',
         DATABASE_URL: 'postgres://pooler',
-        HYPERDRIVE: { connectionString: 'postgres://hyperdrive' },
       }),
     ).toBe('postgres://pooler')
 
     expect(
       getConnectionString({
-        HYPERDRIVE: { connectionString: 'postgres://hyperdrive' },
+        DIRECT_URL: 'postgres://direct',
       }),
-    ).toBe('postgres://hyperdrive')
+    ).toBe('postgres://direct')
   })
 
   it('throws when no connection string is configured', () => {

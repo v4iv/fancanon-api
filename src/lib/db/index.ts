@@ -10,9 +10,9 @@ type DbEnv = {
   HYPERDRIVE?: { connectionString: string }
 }
 
-/** Resolves the Postgres connection string, preferring DIRECT_URL over pooled/Hyperdrive URLs. */
+/** Resolves the Postgres connection string, preferring Hyperdrive over direct/pooler URLs. */
 export function getConnectionString(env: DbEnv): string {
-  const connectionString = env.DIRECT_URL || env.DATABASE_URL || env.HYPERDRIVE?.connectionString
+  const connectionString = env.HYPERDRIVE?.connectionString || env.DATABASE_URL || env.DIRECT_URL
 
   if (!connectionString) {
     throw new Error('Database connection string is not set')
