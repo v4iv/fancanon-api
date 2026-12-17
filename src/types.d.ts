@@ -4,6 +4,7 @@ import type { Database } from '@/lib/db'
 export type AppBindings = CloudflareBindings & {
   AUDIT_DB: D1Database
   AUDIT_API_SECRET: string
+  DIRECT_URL?: string
 }
 
 export type AppContext = {

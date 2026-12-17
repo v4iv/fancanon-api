@@ -5,7 +5,7 @@ import { admin, customSession, username } from 'better-auth/plugins'
 import { betterAuth, type BetterAuthOptions } from 'better-auth/minimal'
 
 import { RESTRICTED_USERNAMES } from '@/lib/constants'
-import { createPostgresClient } from '@/lib/db'
+import { createPostgresClient, getConnectionString } from '@/lib/db'
 import * as schema from '@/lib/db/schema'
 import { createRedis } from '@/lib/redis'
 import { redisSecondaryStorage } from '@/lib/auth/adapters/redis-secondary-storage'
@@ -60,12 +60,8 @@ const options = {
  * Better Auth Instance
  */
 export const auth = (env: CloudflareBindings): ReturnType<typeof betterAuth<any>> => {
-  const databaseUrl = env.HYPERDRIVE.connectionString
+  const databaseUrl = getConnectionString(env)
   const allowedHosts = env.ALLOWED_HOSTS.split(',')
-
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL is not set')
-  }
 
   const client = createPostgresClient(databaseUrl)
 
