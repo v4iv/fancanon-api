@@ -23,7 +23,8 @@
     "db:studio": "drizzle-kit studio --config=drizzle.config.ts",
     "auth:schema": "auth generate --config src/lib/auth/index.ts --output src/lib/db/schema/auth.schema.ts --yes",
     "sentry:sourcemaps": "_SENTRY_RELEASE=$(sentry-cli releases propose-version) && sentry-cli releases new $_SENTRY_RELEASE --org=fancanon --project=fancanon-api && sentry-cli sourcemaps upload --org=fancanon --project=fancanon-api --release=$_SENTRY_RELEASE --strip-prefix 'dist/..' dist",
-    "postdeploy": "pnpm sentry:sourcemaps"
+    "postdeploy": "pnpm sentry:sourcemaps",
+    "build": "cf build"
   },
   "dependencies": {
     "@better-auth/infra": "^0.4.36",
@@ -43,6 +44,7 @@
     "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.1.0",
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@eslint/js": "^10.0.1",
     "@sentry/cli": "^4.8.0",
@@ -50,6 +52,7 @@
     "@types/slug": "^5.0.9",
     "@upstash/redis": "^1.41.1",
     "auth": "^1.7.30",
+    "cf": "^1.1.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
@@ -57,6 +60,7 @@
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.173.1"
   }
