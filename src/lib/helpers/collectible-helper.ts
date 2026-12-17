@@ -1,7 +1,7 @@
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { captureException } from '@sentry/hono/cloudflare'
 
-import { createDb, type Database } from '@/lib/db'
+import { closeDb, createDb, type Database } from '@/lib/db'
 import { activity, badge, notification, userBadge } from '@/lib/db/schema'
 import type { BadgeEvent, BadgeQueueMessage } from '@/lib/types'
 
@@ -152,33 +152,40 @@ export async function handleBadgeBatch(
   env: CloudflareBindings,
   _ctx?: ExecutionContext,
 ) {
+  console.info('[badge-batch] start', { count: batch.messages.length })
   const db = createDb(env.HYPERDRIVE.connectionString)
   const processed = new Set<string>()
 
-  for (const message of batch.messages) {
-    try {
-      const event = message.body
-      if (!event || !event.trigger || !event.userId) {
+  try {
+    for (const message of batch.messages) {
+      try {
+        const event = message.body
+        if (!event || !event.trigger || !event.userId) {
+          message.ack()
+          continue
+        }
+
+        const storyId = 'storyId' in event ? event.storyId : ''
+        const tagSlugs =
+          'tagSlugs' in event && Array.isArray(event.tagSlugs)
+            ? [...event.tagSlugs].sort().join(',')
+            : ''
+        const dedupeKey = `${event.trigger}:${event.userId}:${storyId}:${tagSlugs}`
+
+        if (!processed.has(dedupeKey)) {
+          await evaluateBadges(db, event)
+          processed.add(dedupeKey)
+        }
         message.ack()
-        continue
+      } catch (err) {
+        console.error('[badge-batch] message error', err)
+        captureException(err)
+        message.retry()
       }
-
-      const storyId = 'storyId' in event ? event.storyId : ''
-      const tagSlugs =
-        'tagSlugs' in event && Array.isArray(event.tagSlugs)
-          ? [...event.tagSlugs].sort().join(',')
-          : ''
-      const dedupeKey = `${event.trigger}:${event.userId}:${storyId}:${tagSlugs}`
-
-      if (!processed.has(dedupeKey)) {
-        await evaluateBadges(db, event)
-        processed.add(dedupeKey)
-      }
-      message.ack()
-    } catch (err) {
-      captureException(err)
-      message.retry()
     }
+  } finally {
+    await closeDb(db)
+    console.info('[badge-batch] finished')
   }
 }
 

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import { union } from 'drizzle-orm/pg-core'
 import { captureException } from '@sentry/hono/cloudflare'
 
-import { createDb, type Database } from '@/lib/db'
+import { closeDb, createDb, type Database } from '@/lib/db'
 import { publicStoryFilter, storyWithForUser } from '@/lib/helpers/story-helper'
 import { activity, chapter, feedItem, follow, like, readLater, story } from '@/lib/db/schema'
 import type { FanoutQueueMessage } from '@/lib/types'
@@ -109,6 +109,7 @@ export async function hydrateRankedStories(
 }
 
 export async function fanoutActivity(db: Database, activityId: string) {
+  console.info('[fanout] start', { activityId })
   const activityRow = await db.query.activity.findFirst({
     where: eq(activity.id, activityId),
   })
@@ -125,6 +126,7 @@ export async function fanoutActivity(db: Database, activityId: string) {
     })
     storyId = chapterRow?.storyId ?? null
   }
+  console.info('[fanout] loaded activity', { activityId, storyId })
 
   // 1. Author's followers (excluding the author themselves)
   const followersQuery = db
@@ -155,6 +157,7 @@ export async function fanoutActivity(db: Database, activityId: string) {
   }
 
   const recipients = await recipientsQuery
+  console.info('[fanout] recipients resolved', { activityId, count: recipients.length })
 
   if (recipients.length === 0) return { insertedCount: 0 }
 
@@ -174,6 +177,7 @@ export async function fanoutActivity(db: Database, activityId: string) {
       .onConflictDoNothing()
   }
 
+  console.info('[fanout] complete', { activityId, insertedCount: recipients.length })
   return { insertedCount: recipients.length }
 }
 
@@ -182,26 +186,33 @@ export async function handleFanoutBatch(
   env: CloudflareBindings,
   _ctx?: ExecutionContext,
 ) {
+  console.info('[fanout-batch] start', { count: batch.messages.length })
   const db = createDb(env.HYPERDRIVE.connectionString)
   const processed = new Set<string>()
 
-  for (const message of batch.messages) {
-    try {
-      const { activityId } = message.body
-      if (!activityId) {
-        message.ack()
-        continue
-      }
+  try {
+    for (const message of batch.messages) {
+      try {
+        const { activityId } = message.body
+        if (!activityId) {
+          message.ack()
+          continue
+        }
 
-      if (!processed.has(activityId)) {
-        await fanoutActivity(db, activityId)
-        processed.add(activityId)
+        if (!processed.has(activityId)) {
+          await fanoutActivity(db, activityId)
+          processed.add(activityId)
+        }
+        message.ack()
+      } catch (err) {
+        console.error('[fanout-batch] message error', err)
+        captureException(err)
+        message.retry()
       }
-      message.ack()
-    } catch (err) {
-      captureException(err)
-      message.retry()
     }
+  } finally {
+    await closeDb(db)
+    console.info('[fanout-batch] finished')
   }
 }
 
